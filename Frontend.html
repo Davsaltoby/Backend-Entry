@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document</title>
+    <style>
+      ul {
+        list-style-type: none;
+        display: flex;
+        flex-wrap: wrap;
+        background-color: rgb(227, 211, 211);
+      }
+      li {
+        flex: 1;
+        color: rgb(11, 10, 10);
+        padding: 15px 0;
+      }
+      #name {
+        font-weight: bold;
+        font-size: 20px;
+        margin-bottom: 5px;
+      }
+
+      #container {
+        display: flex;
+      }
+      #user-list {
+        flex: 1;
+      }
+
+      #form {
+        flex: 1;
+      }
+
+      h2 {
+        text-align: center;
+      }
+
+      #form-inner {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100%;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 14px;
+      }
+
+      input {
+        margin-bottom: 10px;
+        padding: 8px 5px;
+      }
+
+      @media screen and (max-width: 768px) {
+        ul {
+          flex-direction: column;
+        }
+
+        #container {
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="container">
+      <div id="user-list">
+        <h1>Users</h1>
+        <button>Get Users</button>
+        <p id="error"></p>
+        <ul id="users"></ul>
+      </div>
+      <div id="form">
+        <h2>Add User</h2>
+        <div id="form-inner">
+          <form>
+            <label for="text">Name:</label>
+            <input id="text" type="text" required />
+            <label for="email">Email:</label>
+            <input id="email" type="email" required /><br />
+            <button type="submit">Send</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const users = document.getElementById("users");
+      const btn = document.querySelector("button");
+      const addUserBtn = document.querySelector('button[type="submit"]');
+      const inputName = document.querySelector('input[type="text"]');
+      const inputEmail = document.querySelector('input[type="email"]');
+      const errorMsg = document.getElementById("error");
+
+      //add user
+
+      const addUser = async () => {
+        const name = inputName.value;
+        const email = inputEmail.value;
+        try {
+          const reponse = await fetch(`http://localhost:3000/users`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ name, email }),
+          });
+
+          if (!reponse.ok) {
+            throw new Error(`Error: ${response.message}`);
+          }
+          const data = await reponse.json();
+          errorMsg.textContent = data.message;
+        } catch (error) {
+          console.log(error.message);
+          errorMsg.textContent = error.message;
+        }
+
+        await renderUsers();
+      };
+
+      addUserBtn.addEventListener("click", addUser);
+
+      //get users
+
+      const getUsers = async () => {
+        try {
+          const response = await fetch("http://localhost:3000/users");
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const data = await response.json();
+          return data;
+        } catch (error) {
+          errorMsg.textContent = error.message;
+          throw error;
+        }
+      };
+
+      //delete user
+
+      const deleteUser = async (id) => {
+        try {
+          const response = await fetch(`http://localhost:3000/users/${id}`, {
+            method: "DELETE",
+          });
+          if (!response.ok) {
+            const text = await response.text();
+            throw new Error(
+              text || `Delete failed with status ${response.status}`,
+            );
+          }
+          await renderUsers();
+        } catch (error) {
+          errorMsg.textContent = error.message;
+        }
+      };
+
+      //render users
+
+      const renderUsers = async () => {
+        try {
+          const usersData = await getUsers();
+          if (!Array.isArray(usersData) || usersData.length === 0) {
+            users.innerHTML = "<li>No users yet</li>";
+            return;
+          }
+          users.innerHTML = usersData
+            .map(
+              ({ name, email, id }) =>
+                `
+            <li data-id="${id}">
+              <div id="name">${name.slice(0, 1).toUpperCase()}${name.slice(1)}</div>
+              <div>${email}</div>
+              <button class="delete-btn" data-id="${id}">Delete user</button>
+            </li>
+          `,
+            )
+            .join("");
+          errorMsg.textContent = "";
+        } catch (error) {
+          errorMsg.textContent = error.message;
+          console.log(error);
+        }
+      };
+
+      users.addEventListener("click", (event) => {
+        const target = event.target;
+        if (target.matches(".delete-btn")) {
+          const id = target.dataset.id;
+          if (id) {
+            deleteUser(id);
+          }
+        }
+      });
+
+      btn.addEventListener("click", renderUsers);
+    </script>
+  </body>
+</html>
